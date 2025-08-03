@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Emoji Tic Tac Toe</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f8ff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 30px;
+    }
+    h1 {
+      font-size: 2em;
+      margin-bottom: 10px;
+    }
+    .form {
+      margin-bottom: 20px;
+    }
+    .form input, .form select {
+      padding: 8px;
+      margin: 5px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 80px);
+      grid-gap: 10px;
+    }
+    .cell {
+      width: 80px;
+      height: 80px;
+      font-size: 2em;
+      background: #fff;
+      border: 2px solid #ccc;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: 0.2s;
+    }
+    .cell:hover {
+      background: #e0f7fa;
+    }
+    #message {
+      margin-top: 20px;
+      font-size: 1.2em;
+    }
+    button {
+      margin-top: 20px;
+      padding: 10px 20px;
+      border: none;
+      background-color: #2196f3;
+      color: white;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎮 Emoji Tic Tac Toe</h1>
+  <div class="form" id="playerForm">
+    <input type="text" id="playerName" placeholder="Your Name" required />
+    <input type="text" id="playerCity" placeholder="Your City" required />
+    <select id="difficulty">
+      <option value="easy">Easy</option>
+      <option value="medium">Medium</option>
+      <option value="hard">Hard</option>
+    </select>
+    <button onclick="startGame()">Start Game</button>
+  </div>
+
+  <div id="game" style="display:none">
+    <h2 id="welcomeMsg"></h2>
+    <div class="board" id="board"></div>
+    <div id="message"></div>
+    <button onclick="resetGame()">Restart</button>
+  </div>
+
+  <audio id="clickSound" src="https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg" preload="auto"></audio>
+  <audio id="winSound" src="https://actions.google.com/sounds/v1/alarms/win_game.ogg" preload="auto"></audio>
+  <audio id="drawSound" src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg" preload="auto"></audio>
+
+  <script>
+    const boardElement = document.getElementById("board");
+    const message = document.getElementById("message");
+    const clickSound = document.getElementById("clickSound");
+    const winSound = document.getElementById("winSound");
+    const drawSound = document.getElementById("drawSound");
+
+    let board = Array(9).fill("➖");
+    let currentPlayer = "❌";
+    let playerName = "";
+    let difficulty = "easy";
+
+    function startGame() {
+      const name = document.getElementById("playerName").value;
+      const city = document.getElementById("playerCity").value;
+      difficulty = document.getElementById("difficulty").value;
+
+      if (!name || !city) return alert("Please enter both name and city!");
+
+      playerName = name;
+      document.getElementById("welcomeMsg").innerText = `Hi ${name} from ${city}! You're ❌`;
+      document.getElementById("playerForm").style.display = "none";
+      document.getElementById("game").style.display = "block";
+
+      renderBoard();
+    }
+
+    function renderBoard() {
+      boardElement.innerHTML = "";
+      board.forEach((cell, index) => {
+        const div = document.createElement("div");
+        div.className = "cell";
+        div.innerText = cell;
+        div.onclick = () => makeMove(index);
+        boardElement.appendChild(div);
+      });
+    }
+
+    function safePlay(sound) {
+      try {
+        sound.currentTime = 0;
+        sound.play();
+      } catch (e) {
+        console.warn("Sound blocked by browser:", e);
+      }
+    }
+
+    function makeMove(index) {
+      if (board[index] !== "➖") return;
+
+      board[index] = currentPlayer;
+      safePlay(clickSound);
+      navigator.vibrate?.(100);
+      renderBoard();
+
+      if (checkWinner(currentPlayer)) {
+        message.innerText = `${currentPlayer === "❌" ? playerName : "Computer"} wins! 🏆`;
+        safePlay(winSound);
+        disableBoard();
+        return;
+      }
+
+      if (board.every(cell => cell !== "➖")) {
+        message.innerText = "🤝 It's a draw!";
+        safePlay(drawSound);
+        return;
+      }
+
+      currentPlayer = currentPlayer === "❌" ? "⭕" : "❌";
+
+      if (currentPlayer === "⭕") {
+        setTimeout(() => computerMove(), 500);
+      }
+    }
+
+    function computerMove() {
+      let move;
+      const emptyIndices = board.map((val, i) => val === "➖" ? i : null).filter(i => i !== null);
+
+      if (difficulty === "easy") {
+        move = emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
+      } else if (difficulty === "medium") {
+        move = findWinningMove("⭕") || findWinningMove("❌") || emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
+      } else if (difficulty === "hard") {
+        move = minimax(board, "⭕").index;
+      }
+
+      makeMove(move);
+    }
+
+    function findWinningMove(player) {
+      for (let i = 0; i < 9; i++) {
+        if (board[i] === "➖") {
+          board[i] = player;
+          if (checkWinner(player)) {
+            board[i] = "➖";
+            return i;
+          }
+          board[i] = "➖";
+        }
+      }
+      return null;
+    }
+
+    function minimax(newBoard, player) {
+      const huPlayer = "❌";
+      const aiPlayer = "⭕";
+      const availSpots = newBoard.map((v, i) => v === "➖" ? i : null).filter(i => i !== null);
+
+      if (checkWinnerForMinimax(newBoard, huPlayer)) return { score: -10 };
+      if (checkWinnerForMinimax(newBoard, aiPlayer)) return { score: 10 };
+      if (availSpots.length === 0) return { score: 0 };
+
+      const moves = [];
+
+      for (let i = 0; i < availSpots.length; i++) {
+        const move = {};
+        move.index = availSpots[i];
+        newBoard[availSpots[i]] = player;
+
+        if (player === aiPlayer) {
+          const result = minimax(newBoard, huPlayer);
+          move.score = result.score;
+        } else {
+          const result = minimax(newBoard, aiPlayer);
+          move.score = result.score;
+        }
+
+        newBoard[availSpots[i]] = "➖";
+        moves.push(move);
+      }
+
+      let bestMove;
+      if (player === aiPlayer) {
+        let bestScore = -Infinity;
+        for (let i = 0; i < moves.length; i++) {
+          if (moves[i].score > bestScore) {
+            bestScore = moves[i].score;
+            bestMove = i;
+          }
+        }
+      } else {
+        let bestScore = Infinity;
+        for (let i = 0; i < moves.length; i++) {
+          if (moves[i].score < bestScore) {
+            bestScore = moves[i].score;
+            bestMove = i;
+          }
+        }
+      }
+
+      return moves[bestMove];
+    }
+
+    function checkWinnerForMinimax(b, p) {
+      return [
+        [0,1,2],[3,4,5],[6,7,8],
+        [0,3,6],[1,4,7],[2,5,8],
+        [0,4,8],[2,4,6]
+      ].some(combo => combo.every(i => b[i] === p));
+    }
+
+    function checkWinner(player) {
+      const wins = [
+        [0,1,2],[3,4,5],[6,7,8],
+        [0,3,6],[1,4,7],[2,5,8],
+        [0,4,8],[2,4,6]
+      ];
+      return wins.some(combo => combo.every(i => board[i] === player));
+    }
+
+    function disableBoard() {
+      const cells = document.querySelectorAll(".cell");
+      cells.forEach(cell => cell.onclick = null);
+    }
+
+    function resetGame() {
+      board = Array(9).fill("➖");
+      currentPlayer = "❌";
+      message.innerText = "";
+      renderBoard();
+    }
+  </script>
+</body>
+</html>
